@@ -50,7 +50,7 @@ h1. 데이터 스키마 정의하기 (임의로 정의하였음)
 
 정의한 파일명 : device.fbs 
 
-<pre>
+<pre><code>
 
 namespace IoTDevice.Sample;
 struct Vec3 {
@@ -69,7 +69,7 @@ table Data {
 }
 root_type IoTDevice;
 
-</pre>
+</code></pre>
 
 h1. python 에서 동작시키기
 
@@ -87,7 +87,8 @@ $ cp -a <코드 생성한 경로>/IoTDevice python_flatbuffer
 $ cd python_flatbuffer
 </pre>
 * test.py 파일을 생성한다. (아래는 파일 내용임)
-<pre>
+<pre><code>
+
 #! /usr/bin/python
 
 import os
@@ -160,13 +161,13 @@ def main():
 if __name__ == '__main__':
     main()
 
-</pre>
+</code></pre>
 * 실행한다.
 <pre>
 python test.py
 </pre>
 * 결과를 확인한다. (결과 설명은 생략함. test.py 코드 확인 필요)
-<pre>
+<pre><code>
 201
 pos
 
@@ -189,7 +190,7 @@ Humi,
 
 Light, 
 3
-</pre>
+</code></pre>
 
 
 h1. cpp 에서 동작시키기
@@ -200,7 +201,7 @@ $ flatc --cpp device.fbs
 ls device_generated.h  // device_generated.h 파일이 생성됨.
 </pre>
 * cpp 컴파일을 준비한다.
-<pre>
+<pre><code>
 $ mkdir cpp_flatbuffer
 $ cp -a <flatbuffer clone 경로>/flatbuffers/include cpp_flatbuffer
 $ cp <flatbuffer clone 경로>/flatbuffers/libflatbuffers.a cpp_flatbuffer
@@ -208,7 +209,7 @@ $ cp <코드 생성한 경로>/device_generated.h cpp_flatbuffer/include
 $ cd cpp_flatbuffer
 </pre>
 * test.cpp 파일을 준비한다.
-<pre>
+<pre><code>
 #include <iostream>
 #include <cstdio>
 #include "device_generated.h"
@@ -271,14 +272,14 @@ int main(int /*argc*/, const char * /*argv*/ [])
     }
     return 0;
 }
-</pre>
-* 컴파일 스크립트를 준비한다. (script.sh)
+</code></pre>
+* 컴파일 스크립트를 준비한다. (cpp_script.sh)
 <pre>
 g++ -lflatbuffers -L./ -I./include -std=gnu++11 test.cpp
 </pre>
 * 생성된 device_generated.h 에서 컴파일 오류가 나면,.수정해야함.이유는 컴파일러 차이로 생각됨
 * 수정내역은 아래와 같음
-<pre>
+<pre><code>
 (1)
 <            verifier.VerifyVectorOfTables(data()) &&
 ---
@@ -319,6 +320,145 @@ g++ -lflatbuffers -L./ -I./include -std=gnu++11 test.cpp
 <     flatbuffers::Offset<IoTDevice::Sample::IoTDevice> root) {
 ---
 >     flatbuffers::Offset<IoTDevice> root) {
+</code></pre>
+* script 실행
+<pre>
+$ chmod +x cpp_script.sh
+$ ./cpp_script.sh
 </pre>
+* flatbuffer test 프로그램 실행하기
+<pre>
+./a.out
+Hello world!
+pos
+1.100000,2.200000,3.300000
+name
+mydevice
+Light
+33
+Humi
+22
+Temp
+11
+</pre>
+
+h1. arduino 에서 동작시키기
+
+아누이노는 c++/c 로 동작하지만, 컴파일 환경이 다르기 때문에 맞춰 주어야 함.
+* 아두이노 프로젝트 만들기 (폴더 구조)
+** ino 파일(아누이노 main) + src 폴더 ( flatbuffer 관련 소스가 들어감)
+* ino 파일을 작성한다.
+<pre><code>
+#include "src/device_generated.h"
+#include "src/flatbuffers.h"
+using namespace IoTDevice::Sample;
+
+void setup() {
+  // put your setup code here, to run once:
+  Serial.begin(9600);
+}
+
+void loop() {
+    flatbuffers::FlatBufferBuilder builder;
+    Serial.println("Hello world!");
+    auto temp_name = builder.CreateString("Temp123");
+    short temp_value = 1234;
+    auto humi_name = builder.CreateString("Humi");
+    short humi_value = 22;
+    auto light_name = builder.CreateString("Light");
+    short light_value = 33;
+
+    auto temp = CreateData(builder, temp_name, temp_value);
+    auto humi = CreateData(builder, humi_name, humi_value);
+    auto light = CreateData(builder, light_name, light_value);
+
+    std::vector<flatbuffers::Offset<Data>> data_vector;
+    data_vector.push_back(light);
+    data_vector.push_back(humi);
+    data_vector.push_back(temp);
+    auto all_data = builder.CreateVector(data_vector);
+
+    auto device_name = builder.CreateString("mydevice");
+
+    auto position = Vec3(1.1f, 2.2f, 3.3f);
+
+    auto device = CreateIoTDevice(builder, &position, device_name, all_data);
+    builder.Finish(device);
+
+    char str[127];
+    sprintf(str,"%d",builder.GetSize());
+    Serial.println(str);
+    auto mydevice = GetIoTDevice(builder.GetBufferPointer());
+    
+    auto pos = mydevice->pos();
+    Serial.println("pos");   
+
+    sprintf(str,"%f,%f,%f",pos->x(),pos->y(),pos->z());
+    Serial.println(str);
+
+    Serial.println("name");
+    sprintf(str,"%s\n", (char*)mydevice->name()->c_str());
+    Serial.println(str);
+
+    auto getData = mydevice->data();
+    for( unsigned int i = 0;i < getData->size(); i++) {
+        sprintf(str, "%s\n", (char*)getData->Get(i)->name()->c_str());
+        Serial.println(str);
+       sprintf(str, "%d\n", getData->Get(i)->value());
+       Serial.println(str);
+    }
+        Serial.println("no~~~~~~~~~~~~~~~~~~~~~");
+        delay(1000);
+}
+</code></pre>
+* src 폴더에 cpp 소스 및 header + flatbuffer 만들어진 header 를 넣는다. 
+* 컴파일해 보고 헤더파일 경로를 맞추어 주면 컴파일이 완료된다.
+<pre>
+device_generated.h
+base.h
+flatc.h
+hash.h
+reflection.h
+stl_emulation.h
+code_generators.h
+flexbuffers.h
+idl.h
+reflection_generated.h
+util.h
+flatbuffers.h
+grpc.h
+minireflect.h
+registry.h
+// cpp 파일들은 clone한 flatbuffers 폴더에 있음.
+code_generators.cpp
+idl_gen_text.cpp
+idl_parser.cpp
+reflection.cpp
+util.cpp
+</pre>
+* 아두이노 시리얼을 확인한다.
+<pre>
+Hello world!
+152
+pos
+1.100000,2.200000,3.300000
+name
+mydevice
+
+Light
+
+33
+
+Humi
+
+22
+
+Temp123
+
+1234
+
+no~~~~~~~~~~~~~~~~~~~~~
+</pre>
+
 
 
