@@ -415,7 +415,8 @@ void loop() {
 * src 폴더에 cpp 소스 및 header + flatbuffer 만들어진 header 를 넣는다. 
 * 컴파일해 보고 헤더파일 경로를 맞추어 주면 컴파일이 완료된다.
 <pre>
-device_generated.h
+device_generated.h // << 만들어진 파일
+// h 파일들은 clone한 flatbuffers 폴더에 있음.
 base.h
 flatc.h
 hash.h
