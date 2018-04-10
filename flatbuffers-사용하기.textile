@@ -192,4 +192,133 @@ Light,
 </pre>
 
 
+h1. cpp 에서 동작시키기
+
+* cpp 코드를 생성한다.
+<pre>
+$ flatc --cpp device.fbs
+ls device_generated.h  // device_generated.h 파일이 생성됨.
+</pre>
+* cpp 컴파일을 준비한다.
+<pre>
+$ mkdir cpp_flatbuffer
+$ cp -a <flatbuffer clone 경로>/flatbuffers/include cpp_flatbuffer
+$ cp <flatbuffer clone 경로>/flatbuffers/libflatbuffers.a cpp_flatbuffer
+$ cp <코드 생성한 경로>/device_generated.h cpp_flatbuffer/include
+$ cd cpp_flatbuffer
+</pre>
+* test.cpp 파일을 준비한다.
+<pre>
+#include <iostream>
+#include <cstdio>
+#include "device_generated.h"
+#include "flatbuffers/flatbuffers.h"
+
+using namespace std;
+using namespace IoTDevice::Sample;
+
+int main(int /*argc*/, const char * /*argv*/ [])
+{
+    char str[127];
+    flatbuffers::FlatBufferBuilder builder;
+    cout << "Hello world!" << endl;
+    auto temp_name = builder.CreateString("Temp");
+    short temp_value = 11;
+    auto humi_name = builder.CreateString("Humi");
+    short humi_value = 22;
+    auto light_name = builder.CreateString("Light");
+    short light_value = 33;
+
+    auto temp = CreateData(builder, temp_name, temp_value);
+    auto humi = CreateData(builder, humi_name, humi_value);
+    auto light = CreateData(builder, light_name, light_value);
+
+    std::vector<flatbuffers::Offset<Data>> data_vector;
+    data_vector.push_back(light);
+    data_vector.push_back(humi);
+    data_vector.push_back(temp);
+    auto all_data = builder.CreateVector(data_vector);
+
+    auto device_name = builder.CreateString("mydevice");
+
+    auto position = Vec3(1.1f, 2.2f, 3.3f);
+
+    auto device = CreateIoTDevice(builder, &position, device_name, all_data);
+    builder.Finish(device);
+
+    auto mydevice = GetIoTDevice(builder.GetBufferPointer());
+
+    auto pos = mydevice->pos();
+
+    cout << "pos" << endl;
+    sprintf(str,"%f,%f,%f\n",pos->x(),pos->y(),pos->z());
+    printf(str);
+    //cout << pos->x() << ", " << pos->y() << ", " << pos->z() << endl;
+
+    cout << "name" << endl;
+    sprintf(str,"%s\n", mydevice->name()->str().c_str());
+    printf(str);
+    //cout << mydevice->name()->str() << endl;
+
+    auto getData = mydevice->data();
+    for( unsigned int i = 0;i < getData->size(); i++) {
+        sprintf(str, "%s\n", getData->Get(i)->name()->str().c_str());
+        printf(str);
+        sprintf(str, "%d\n", getData->Get(i)->value());
+        printf(str);
+        //cout << "data name = " << getData->Get(i)->name()->str() << endl;
+        //cout << "data value = " << getData->Get(i)->value() << endl;
+    }
+    return 0;
+}
+</pre>
+* 컴파일 스크립트를 준비한다. (script.sh)
+<pre>
+g++ -lflatbuffers -L./ -I./include -std=gnu++11 test.cpp
+</pre>
+* 생성된 device_generated.h 에서 컴파일 오류가 나면,.수정해야함.이유는 컴파일러 차이로 생각됨
+* 수정내역은 아래와 같음
+<pre>
+(1)
+<            verifier.VerifyVectorOfTables(data()) &&
+---
+> //           verifier.VerifyVectorOfTables(data()) &&
+(2)
+<   return IoTDevice::Sample::CreateIoTDevice(
+---
+>   return CreateIoTDevice(
+(3)
+<   return IoTDevice::Sample::CreateData(
+---
+>   return CreateData(
+(4)
+< inline const IoTDevice::Sample::IoTDevice *GetIoTDevice(const void *buf) {
+<   return flatbuffers::GetRoot<IoTDevice::Sample::IoTDevice>(buf);
+---
+> inline const IoTDevice *GetIoTDevice(const void *buf) {
+>   return flatbuffers::GetRoot<IoTDevice>(buf);
+(5)
+< inline const IoTDevice::Sample::IoTDevice *GetSizePrefixedIoTDevice(const void *buf) {
+<   return flatbuffers::GetSizePrefixedRoot<IoTDevice::Sample::IoTDevice>(buf);
+---
+> inline const IoTDevice *GetSizePrefixedIoTDevice(const void *buf) {
+>   return flatbuffers::GetSizePrefixedRoot<IoTDevice>(buf);
+(6)
+<   return verifier.VerifyBuffer<IoTDevice::Sample::IoTDevice>(nullptr);
+---
+>   return verifier.VerifyBuffer<IoTDevice>(nullptr);
+(7)
+<   return verifier.VerifySizePrefixedBuffer<IoTDevice::Sample::IoTDevice>(nullptr);
+---
+>   return verifier.VerifySizePrefixedBuffer<IoTDevice>(nullptr);
+(8)
+<     flatbuffers::Offset<IoTDevice::Sample::IoTDevice> root) {
+---
+>     flatbuffers::Offset<IoTDevice> root) {
+(9)
+<     flatbuffers::Offset<IoTDevice::Sample::IoTDevice> root) {
+---
+>     flatbuffers::Offset<IoTDevice> root) {
+</pre>
+
 
