@@ -24,6 +24,7 @@ byte array 로 바꾸는 것을 효율적으로 하게 만드는 라이브러리
 개발환경을 ubuntu 16.04 이다.
 
 h1. 라이브러리 준비하기
+
 * 문서에서 Programmer's Guide -> Building 를 참고한다.
 * github에서 clone 한다.
 <pre>
